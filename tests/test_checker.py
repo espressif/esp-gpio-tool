@@ -823,6 +823,98 @@ def test_esp32p4_emac_rmii_invalid_ref_clk_pin() -> None:
     assert 'Error: Pin 33 does not support function EMAC_RMII_CLK.' in out
 
 
+def test_esp32s31_target_definition() -> None:
+    esp = ESP('esp32s31')
+
+    assert len(esp.gpios) == 60
+    assert 29 not in esp.gpios
+    assert 41 not in esp.gpios
+    assert [soc.mpn for soc in esp.soc_list] == ['ESP32-S31NRV16', 'ESP32-S31NRV32']
+    assert 'DAC_CH0' in esp.gpios[4].functions
+    assert 'TOUCH_CH13' in esp.gpios[19].functions
+    assert 'ADC1_CH0_N' in esp.gpios[42].functions
+    assert 'ADC1_CH3_P' in esp.gpios[49].functions
+    assert 'ADC2_CH0_N' in esp.gpios[50].functions
+    assert 'ADC2_CH3_P' in esp.gpios[57].functions
+    assert 'ANA_COMP0_PAD3' in esp.gpios[40].functions
+
+    esp.set_soc('ESP32-S31NRV16')
+    for pin in (26, 27, 28, 30, 31, 32):
+        assert esp.gpios[pin].assigned_functions == ['FLASH/PSRAM']
+
+
+def test_esp32s31_valid_fixed_pin_assignment() -> None:
+    config = """
+    chip: esp32s31
+    4: DAC_CH0
+    42: ADC1_CH0_N
+    43: ADC1_CH0_P
+    58: U0TXD
+    """
+
+    assert not any(message.startswith('Error:') for message in run(config))
+
+
+def test_esp32s31_emac_mii_valid() -> None:
+    config = """
+    chip: esp32s31
+    peripheral:
+        EMAC:
+            0: MII
+    2: EMAC_RX_ER
+    3: EMAC_TX_CLK
+    4: EMAC_MDC
+    5: EMAC_MDIO
+    6: EMAC_CRS
+    7: EMAC_COL
+    8: EMAC_TXD0
+    9: EMAC_TXD1
+    10: EMAC_TXD2
+    11: EMAC_TXD3
+    12: EMAC_TX_EN
+    14: EMAC_RX_CLK
+    15: EMAC_RX_DV
+    16: EMAC_RXD3
+    17: EMAC_RXD2
+    18: EMAC_RXD1
+    19: EMAC_RXD0
+    """
+
+    assert not any(message.startswith('Error:') for message in run(config))
+
+
+def test_analog_comparator_required_inputs() -> None:
+    h2_out = run(
+        """
+        chip: esp32h2
+        10: ANA_COMP0_PAD0
+        """
+    )
+    assert (
+        'Error: Required function ANA_COMP0_PAD1 from peripheral Analog PAD Voltage Comparator '
+        'is not assigned to any pin.' in h2_out
+    )
+
+    s31_out = run(
+        """
+        chip: esp32s31
+        37: ANA_COMP0_PAD0
+        """
+    )
+    assert (
+        'Error: At least one of ANA_COMP0_PAD1, ANA_COMP0_PAD2, ANA_COMP0_PAD3 '
+        'is required for peripheral Analog PAD Voltage Comparator 0.' in s31_out
+    )
+
+    valid_s31_out = run(
+        """
+        chip: esp32s31
+        38: ANA_COMP0_PAD1
+        """
+    )
+    assert not any(message.startswith('Error:') for message in valid_s31_out)
+
+
 def test_targets() -> None:
     """Test the targets command"""
     runner = CliRunner()

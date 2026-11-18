@@ -1,0 +1,198 @@
+features:
+  cpu:
+    cores:
+      count: 2
+      max_freq_mhz: 320
+      lp_count: 1
+      lp_max_freq_mhz: 40
+  memory:
+    internal:
+      sram_kb: 512
+      lp_sram_kb: 32
+  connectivity:
+    wifi:
+      supported: true
+      standard: 802.11b/g/n/ax (2.4 GHz Wi-Fi 6)
+      max_data_rate_mbps: 150
+    bluetooth:
+      supported: true
+      version: Bluetooth 5.4 LE and Bluetooth Classic
+    ieee_802154:
+      supported: true
+      protocols: [Thread 1.4, Zigbee 3.0, Matter]
+    ethernet:
+      mac: true
+      max_data_rate_mbps: 1000
+    usb:
+      otg_hs_2_0: true
+      usb_serial_jtag: true
+    sdio:
+      host_3_0: true
+
+peripheral:
+  ADC:
+    count: 2
+    # Datasheet pin names are used. ESP-IDF currently exposes these pads as eight independent
+    # single-ended channels per ADC and does not support differential sampling.
+    channels: 4
+    assigned_pins: ['ADC{count}_CH{{channel}}_N', 'ADC{count}_CH{{channel}}_P']
+  DAC:
+    count: 2
+    start_cnt: 0
+    assigned_pins: ['DAC_CH{count}']
+  TOUCH:
+    count: 14
+    assigned_pins: ['TOUCH_CH{count}']
+  UART:
+    count: 4
+    assigned_pins: [U0TXD, U0RXD]
+    universal_pins: [U0CTS, U0RTS, U0DTR, U0DSR, U1TXD, U1RXD, U1CTS, U1RTS, U1DTR, U1DSR, U2TXD, U2RXD, U2CTS, U2RTS, U2DTR, U2DSR, U3TXD, U3RXD, U3CTS, U3RTS, U3DTR, U3DSR]
+  LPUART:
+    count: 1
+    universal_pins: [LP_UART_RXD, LP_UART_TXD, LP_UART_RTSN, LP_UART_CTSN, LP_UART_DTRN, LP_UART_DSRN]
+  JTAG:
+    count: 1
+    assigned_pins: [MTCK, MTDO, MTMS, MTDI]
+  SPI:
+    # SPI0/1 share one off-package flash interface; SPI2 and SPI3 are general-purpose.
+    count: 3
+    subname: [SPI, SPI2, SPI3]
+    modes:
+      SPI: [Single SPI, Dual SPI, Quad SPI, QPI]
+      SPI2: [Single SPI, Dual SPI, Quad SPI, QPI, Octal SPI, OPI]
+      SPI3: [Single SPI, Dual SPI, Quad SPI, QPI]
+    assigned_pins: [SPICLK, SPID, SPIQ, SPIWP, SPIHD, SPICS0, SPI2CLK, SPI2D, SPI2Q, SPI2WP, SPI2HD, SPI2IO4, SPI2IO5, SPI2IO6, SPI2IO7, SPI2DQS, SPI2CS0]
+    universal_pins: [SPI2CS1, SPI2CS2, SPI2CS3, SPI2CS4, SPI2CS5, SPI3CLK, SPI3D, SPI3Q, SPI3WP, SPI3HD, SPI3CS0, SPI3CS1, SPI3CS2]
+  LPSPI:
+    count: 1
+    universal_pins: [LP_SPI_CLK, LP_SPI_D, LP_SPI_Q, LP_SPI_CS]
+  I2C:
+    count: 2
+    universal_pins: ['I2C{count}_SCL', 'I2C{count}_SDA']
+  LPI2C:
+    count: 1
+    universal_pins: [LP_I2C_SCL, LP_I2C_SDA]
+  I2S:
+    count: 2
+    universal_pins: ['I2S{count}_MCLK', 'I2S{count}_BCK', 'I2S{count}_WS', 'I2S{count}_SD']
+  PCNT:
+    # Two PCNT groups contain four independent units each.
+    count: 8
+    channels: 2
+    universal_pins: ['PCNT_SIG_CH{{channel}}_IN{count}', 'PCNT_CTRL_CH{{channel}}_IN{count}']
+  USBSERIALJTAG:
+    count: 1
+    assigned_pins: [USB_D-, USB_D+]
+  # USB OTG uses dedicated, non-GPIO package pins USB_DM and USB_DP.
+  EMAC:
+    count: 1
+    modes: [RMII internal CLK, RMII external CLK, MII]
+    assigned_pins: [EMAC_RX_DV, EMAC_RXD0, EMAC_RXD1, EMAC_RXD2, EMAC_RXD3, EMAC_RX_CLK, EMAC_TX_EN, EMAC_TXD0, EMAC_TXD1, EMAC_TXD2, EMAC_TXD3, EMAC_REF_50M_CLK, EMAC_RMII_CLK]
+    universal_pins: [EMAC_RX_ER, EMAC_TX_CLK, EMAC_TX_ER, EMAC_MDC, EMAC_MDIO, EMAC_CRS, EMAC_COL]
+  TWAI:
+    # Both controllers support CAN FD.
+    count: 2
+    universal_pins: ['TWAI{count}_RX', 'TWAI{count}_TX']
+  SDMMC:
+    count: 2
+    data_width: {'1': [1, 4], '2': [1, 4]}
+    assigned_pins: [SDHOST_CCLK_1, SDHOST_CCMD_1, 'SDHOST_CDATA_1{data_width}', SDHOST_CCLK_2, SDHOST_CCMD_2, 'SDHOST_CDATA_2{data_width}']
+    universal_pins: ['SDHOST_RST_{count}', 'SDHOST_CARD_WRITE_PRT_{count}', 'SDHOST_CARD_DETECT_{count}', 'SDHOST_CARD_INT_{count}']
+  LEDC:
+    count: 2
+    subname: ['0', '1']
+    channels: 8
+    universal_pins: ['LEDC{subname}_LS_SIG_OUT{{channel}}']
+  MCPWM:
+    count: 4
+    channels: 3
+    universal_pins: ['MCPWM{count}_SYNC_IN{{channel}}', 'MCPWM{count}_FLT_IN{{channel}}', 'MCPWM{count}_CAP_IN{{channel}}', 'MCPWM{count}_OUT{{channel}}A', 'MCPWM{count}_OUT{{channel}}B']
+  RMT:
+    count: 4
+    universal_pins: ['RMT_SIG_IN{count}', 'RMT_SIG_OUT{count}']
+  PARLIO:
+    count: 1
+    data_width: [1, 2, 4, 8, 16]
+    universal_pins: ['PARL_RX_DATA{data_width}', 'PARL_TX_DATA{data_width}', PARL_RX_CLK_IN, PARL_RX_CLK_OUT, PARL_TX_CLK_IN, PARL_TX_CLK_OUT]
+  XTAL32K:
+    count: 1
+    assigned_pins: [XTAL_32K_P, XTAL_32K_N]
+  ANACOMP:
+    count: 1
+    assigned_pins: [ANA_COMP0_PAD0, ANA_COMP0_PAD1, ANA_COMP0_PAD2, ANA_COMP0_PAD3]
+    required_any_pins: [ANA_COMP0_PAD1, ANA_COMP0_PAD2, ANA_COMP0_PAD3]
+  LCDCAM:
+    count: 1
+    subname: [LCD, CAM]
+    channels: {LCD: 24, CAM: 16}
+    universal_pins: ['{subname}_PCLK', LCD_CD, LCD_CS, CAM_CLK, '{subname}_VSYNC', '{subname}_HSYNC', '{subname}_DE', '{subname}_DATA{{channel}}']
+    modes:
+      LCD: [8 bit - Master TX Mode, 16 bit - Master TX Mode, 24 bit - Master TX Mode]
+      CAM: [8 bit - Slave RX Mode, 16 bit - Slave RX Mode, 8 bit - Master RX Mode, 16 bit - Master RX Mode]
+
+gpio:
+  0: {power_domain: VDDPST_1, lp: true, functions: [XTAL_32K_N]}
+  1: {power_domain: VDDPST_1, lp: true, functions: [XTAL_32K_P]}
+  2: {power_domain: VDDPST_1, lp: true, functions: [LP_UART_DTRN, LP_SPI_CLK, LCD_DATA19]}
+  3: {power_domain: VDDPST_1, lp: true, functions: [LP_UART_DSRN, LP_SPI_CS, LCD_DATA20]}
+  4: {power_domain: VDDPST_1, lp: true, functions: [DAC_CH0, LP_UART_RTSN, LP_SPI_D, LCD_DATA21]}
+  5: {power_domain: VDDPST_1, lp: true, functions: [DAC_CH1, LP_UART_CTSN, LP_SPI_Q, LCD_DATA22]}
+  6: {power_domain: VDDPST_1, lp: true, functions: [TOUCH_CH0, LP_UART_TXD, LP_I2C_SCL]}
+  7: {power_domain: VDDPST_1, lp: true, functions: [TOUCH_CH1, LP_UART_RXD, LP_I2C_SDA, LCD_DATA23]}
+  8: {power_domain: VDDPST_1, functions: [TOUCH_CH2, EMAC_TXD0, LCD_DATA0]}
+  9: {power_domain: VDDPST_1, functions: [TOUCH_CH3, SPI2HD, EMAC_TXD1, LCD_DATA1]}
+  10: {power_domain: VDDPST_1, functions: [TOUCH_CH4, SPI2CS0, EMAC_TXD2, LCD_DATA2]}
+  11: {power_domain: VDDPST_1, functions: [TOUCH_CH5, SPI2D, EMAC_TXD3, LCD_DATA3]}
+  12: {power_domain: VDDPST_1, functions: [TOUCH_CH6, SPI2CLK, EMAC_TX_EN, LCD_DATA4]}
+  13: {power_domain: VDDPST_1, functions: [TOUCH_CH7, SPI2Q, EMAC_RMII_CLK, LCD_DATA5]}
+  14: {power_domain: VDDPST_1, functions: [TOUCH_CH8, SPI2WP, EMAC_RX_CLK, LCD_DATA6]}
+  15: {power_domain: VDDPST_1, functions: [TOUCH_CH9, SPI2IO4, EMAC_RX_DV, LCD_DATA7]}
+  16: {power_domain: VDDPST_1, functions: [TOUCH_CH10, SPI2IO5, EMAC_RXD3, LCD_DATA8]}
+  17: {power_domain: VDDPST_1, functions: [TOUCH_CH11, SPI2IO6, EMAC_RXD2, LCD_DATA9]}
+  18: {power_domain: VDDPST_1, functions: [TOUCH_CH12, SPI2IO7, EMAC_RXD1, LCD_DATA10]}
+  19: {power_domain: VDDPST_1, functions: [TOUCH_CH13, SPI2DQS, EMAC_RXD0, LCD_DATA11]}
+  20: {power_domain: VDDPST_SD, functions: [SDHOST_CDATA_10, SPI2CLK]}
+  21: {power_domain: VDDPST_SD, functions: [SDHOST_CDATA_11, SPI2D]}
+  22: {power_domain: VDDPST_SD, functions: [SDHOST_CDATA_12, SPI2Q]}
+  23: {power_domain: VDDPST_SD, functions: [SDHOST_CDATA_13, SPI2CS0]}
+  24: {power_domain: VDDPST_SD, functions: [SDHOST_CCLK_1, SPI2HD]}
+  25: {power_domain: VDDPST_SD, functions: [SDHOST_CCMD_1, SPI2WP]}
+  26: {power_domain: VDD_SPI, functions: [SPICS0], at_reset: PUP}
+  27: {power_domain: VDD_SPI, functions: [SPIQ], at_reset: PUP}
+  28: {power_domain: VDD_SPI, functions: [SPIWP], at_reset: PUP}
+  30: {power_domain: VDD_SPI, functions: [SPIHD], at_reset: PUP}
+  31: {power_domain: VDD_SPI, functions: [SPICLK], at_reset: PUP}
+  32: {power_domain: VDD_SPI, functions: [SPID], at_reset: PUP}
+  33: {power_domain: VDDPST_3, functions: [USB_D-, LCD_DATA12]}
+  34: {power_domain: VDDPST_3, functions: [USB_D+, LCD_DATA13]}
+  35: {power_domain: VDDPST_3, functions: [EMAC_REF_50M_CLK, LCD_DATA14, SDHOST_CDATA_20]}
+  36: {power_domain: VDDPST_3, functions: [LCD_DATA15, SDHOST_CDATA_21], strapping: High selects 3.3 V VDD_SPI; Low selects 1.8 V unless overridden by eFuse}
+  37: {power_domain: VDDPST_3, functions: [ANA_COMP0_PAD0, LCD_DATA16, SDHOST_CDATA_22], strapping: 'With EFUSE_JTAG_SEL_ENABLE set, High selects USB Serial/JTAG; Low selects the JTAG pins; other JTAG eFuses
+      may override'}
+  38: {power_domain: VDDPST_3, functions: [ANA_COMP0_PAD1, LCD_DATA17, SDHOST_CDATA_23]}
+  39: {power_domain: VDDPST_3, functions: [ANA_COMP0_PAD2, LCD_DATA18, SDHOST_CCLK_2]}
+  40: {power_domain: VDDPST_3, functions: [ANA_COMP0_PAD3, LCD_PCLK, SDHOST_CCMD_2]}
+  42: {power_domain: VDDPST_3, functions: [ADC1_CH0_N]}
+  43: {power_domain: VDDPST_3, functions: [ADC1_CH0_P, LCD_DE]}
+  44: {power_domain: VDDPST_3, functions: [ADC1_CH1_N, LCD_HSYNC]}
+  45: {power_domain: VDDPST_3, functions: [ADC1_CH1_P, LCD_VSYNC]}
+  46: {power_domain: VDDPST_3, functions: [ADC1_CH2_N, CAM_DATA0]}
+  47: {power_domain: VDDPST_3, functions: [ADC1_CH2_P, CAM_DATA1]}
+  48: {power_domain: VDDPST_3, functions: [ADC1_CH3_N, CAM_DATA2]}
+  49: {power_domain: VDDPST_3, functions: [ADC1_CH3_P, CAM_DATA3]}
+  50: {power_domain: VDDPST_4, functions: [ADC2_CH0_N, CAM_DATA4]}
+  51: {power_domain: VDDPST_4, functions: [ADC2_CH0_P, CAM_DATA5]}
+  52: {power_domain: VDDPST_4, functions: [ADC2_CH1_N, SPI2CS0, CAM_DATA6]}
+  53: {power_domain: VDDPST_4, functions: [ADC2_CH1_P, SPI2CLK, CAM_DATA7]}
+  54: {power_domain: VDDPST_4, functions: [ADC2_CH2_N, MTDO, SPI2D, CAM_PCLK]}
+  55: {power_domain: VDDPST_4, functions: [ADC2_CH2_P, MTCK, SPI2Q, CAM_CLK]}
+  56: {power_domain: VDDPST_4, functions: [ADC2_CH3_N, MTDI, SPI2HD, CAM_VSYNC]}
+  57: {power_domain: VDDPST_4, functions: [ADC2_CH3_P, MTMS, SPI2WP, CAM_HSYNC]}
+  58: {power_domain: VDDPST_4, functions: [U0TXD]}
+  59: {power_domain: VDDPST_4, functions: [U0RXD]}
+  60: {power_domain: VDDPST_4, functions: [], strapping: 'With GPIO61 Low, High selects Joint Download Boot; Low is invalid. UART0 ROM printing also depends on EFUSE_UART_PRINT_CONTROL', at_reset: PUP}
+  61: {power_domain: VDDPST_4, functions: [], strapping: High selects SPI Boot; Low with GPIO60 High selects Joint Download Boot, at_reset: PUP}
+
+soc:
+  ESP32-S31NRV16: {reserved_pins: [26, 27, 28, 30, 31, 32]}
+  ESP32-S31NRV32: {reserved_pins: [26, 27, 28, 30, 31, 32]}
