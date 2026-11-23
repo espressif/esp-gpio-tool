@@ -221,7 +221,7 @@ class DAC(BasePeripheral):
     def __init__(
         self, count: int, assigned_pins: list[str] = None, universal_pins: list[str] = None, **kwargs: Any
     ) -> None:
-        super().__init__(count, assigned_pins, universal_pins, start_cnt=1)
+        super().__init__(count, assigned_pins, universal_pins, start_cnt=kwargs.get('start_cnt', 1))
         self.optional_pins = self.assigned_pins  # all pins are optional
 
 
@@ -625,6 +625,9 @@ class JTAG(BasePeripheral):
 class EMAC(BasePeripheral):
     """Ethernet MAC peripheral"""
 
+    # Extra MII signals. A chip may route each one through IO MUX or the GPIO matrix.
+    _MII_EXTRA_SIGNALS = ('RX_CLK', 'TX_CLK', 'TXD2', 'TXD3', 'RX_ER', 'RXD2', 'RXD3', 'TX_ER')
+
     def __init__(
         self, count: int, assigned_pins: list[str] = None, universal_pins: list[str] = None, **kwargs: Any
     ) -> None:
@@ -648,10 +651,9 @@ class EMAC(BasePeripheral):
             else:  # esp32p4
                 pins.append('RMII_CLK')
         elif self.mode['0'] == 'MII':
-            # MII is still not supported by ESP-IDF, but we allow it in case someone wants to implement a driver
-            # additional pins needed for MII; on esp32 MII pins are using MUX, but on esp32p4 they use matrix
-            if 'EMAC_RXD2' in self._assigned_pins['0']:
-                pins.extend(['TX_CLK', 'RX_CLK', 'TXD2', 'TXD3', 'RX_ER', 'RXD2', 'RXD3', 'TX_ER'])
+            # MII is still not supported by ESP-IDF, but we allow it in case someone wants to implement a driver.
+            # Keep a signal only when this chip routes it through IO MUX.
+            pins.extend(pin for pin in self._MII_EXTRA_SIGNALS if f'EMAC_{pin}' in self._assigned_pins['0'])
         # sort pins so similar pins are after each other; mainly for additional TX and RX in MII
         pins.sort()
         # add prefixes to the pins, for better naming in the config
@@ -662,9 +664,8 @@ class EMAC(BasePeripheral):
         pins = ['MDC', 'MDIO']
         if self.mode['0'] == 'MII':
             pins.extend(['COL', 'CRS'])
-            # additional pins needed for MII; on esp32 MII pins are using MUX, but on esp32p4 they use matrix
-            if 'EMAC_RXD2' in self._universal_pins['0']:
-                pins.extend(['RX_CLK', 'TX_CLK', 'TXD2', 'TXD3', 'RX_ER', 'RXD2', 'RXD3', 'TX_ER'])
+            # Keep a signal only when this chip routes it through the GPIO matrix.
+            pins.extend(pin for pin in self._MII_EXTRA_SIGNALS if f'EMAC_{pin}' in self._universal_pins['0'])
         return {'0': [f'EMAC_{i}' for i in pins]}
 
     def check_pin_function(self, instance: str, function: str, pin: Pin) -> None:
@@ -908,9 +909,25 @@ class PARLIO(BasePeripheral):
 class ANACOMP(BasePeripheral):
     """Analog PAD Voltage Comparator"""
 
+    name = 'Analog PAD Voltage Comparator'
+
     def __init__(
         self, count: int, assigned_pins: list[str] = None, universal_pins: list[str] = None, **kwargs: Any
     ) -> None:
         super().__init__(count, assigned_pins, universal_pins, common_prefix=r'ANA_COMP\d', **kwargs)
-        # ANA_COMPx_PAD0 is optional reference (internal one can be used to replace)
-        self.optional_pins = {i: [f'ANA_COMP{i}_PAD0'] for i in self.instances}
+        self.required_any_pins = self.unwrap_pins(kwargs.get('required_any_pins'))
+        if self.required_any_pins:
+            # Some comparators have multiple selectable inputs, of which only one is required.
+            self.optional_pins = self.assigned_pins
+        else:
+            # ANA_COMPx_PAD0 is an optional reference (an internal reference can replace it).
+            self.optional_pins = {i: [f'ANA_COMP{i}_PAD0'] for i in self.instances}
+
+    def check_required_pins(self, assigned_functions: list[str]) -> None:
+        super().check_required_pins(assigned_functions)
+        for instance in self.used_instances:
+            required_any = self.required_any_pins.get(instance, [])
+            if required_any and not any(pin in assigned_functions for pin in required_any):
+                logger.error(
+                    f'At least one of {", ".join(required_any)} is required for peripheral {self.name} {instance}.'
+                )

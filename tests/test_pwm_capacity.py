@@ -22,6 +22,17 @@ def test_esp32s3_ledc_plus_mcpwm() -> None:
     assert cap['max_independent_pwm_outputs'] == 20
 
 
+def test_esp32s31_ledc_plus_mcpwm() -> None:
+    esp = ESP('esp32s31')
+    cap = get_pwm_output_capacity(esp)
+    assert esp.get_peripheral('UART').instances == ['0', '1', '2', '3']
+    assert esp.get_peripheral('LEDC').instances == ['0', '1']
+    assert esp.get_peripheral('MCPWM').instances == ['0', '1', '2', '3']
+    assert cap['ledc_pwm_outputs'] == 16
+    assert cap['mcpwm_pwm_outputs'] == 24
+    assert cap['max_independent_pwm_outputs'] == 40
+
+
 def test_find_chips_excludes_c3_for_twelve_servos() -> None:
     # Same PWM gate as find_chips(min_independent_pwm_outputs=12)
     ok = []
