@@ -45,7 +45,7 @@ peripheral:
     universal_pins: ['I2C{count}_SCL', 'I2C{count}_SDA']
   I2S:
     count: 2
-    universal_pins: ['I2S{count}_WS', 'I2S{count}_SD', 'I2S{count}_CLK']
+    universal_pins: ['I2S{count}_MCLK', 'I2S{count}_BCK', 'I2S{count}_WS', 'I2S{count}_SD']
   SPI:
     # TODO SUBSPI
     # SPI0/1 interface for connection to in-package or off-package flash/PSRAM via SUBSPI bus (separate

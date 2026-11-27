@@ -191,6 +191,7 @@ def test_I2S_clk() -> None:
     config = """
     chip: esp32
     21: I2S0_CLK
+    19: I2S0_BCK
     22: I2S0_WS
     23: I2S0_SD
     """
@@ -203,6 +204,7 @@ def test_I2S_clk_on_clk_out_pin() -> None:
         {
             'chip': 'esp32',
             0: 'I2S0_CLK',
+            19: 'I2S0_BCK',
             22: 'I2S0_WS',
             23: 'I2S0_SD',
         }
@@ -211,17 +213,92 @@ def test_I2S_clk_on_clk_out_pin() -> None:
     assert not any(message.startswith('Error:') for message in out)
 
 
-def test_I2S_assignment_without_assigned_pins() -> None:
+def test_I2S_without_optional_clk() -> None:
     out = run_check(
         {
-            'chip': 'esp32c3',
-            3: 'I2S0_CLK',
-            10: 'I2S0_WS',
-            11: 'I2S0_SDA',
+            'chip': 'esp32',
+            19: 'I2S0_BCK',
+            22: 'I2S0_WS',
+            23: 'I2S0_SD',
         }
     )
 
     assert out == ['All checks passed.']
+
+
+def test_I2S_assignment_without_assigned_pins() -> None:
+    out = run_check(
+        {
+            'chip': 'esp32c3',
+            3: 'I2S_BCK',
+            10: 'I2S_WS',
+            11: 'I2S_SD',
+        }
+    )
+
+    assert out == ['All checks passed.']
+
+
+def test_I2S_optional_mclk() -> None:
+    out = run_check(
+        {
+            'chip': 'esp32c3',
+            1: 'I2S_MCLK',
+            3: 'I2S_BCK',
+            10: 'I2S_WS',
+            11: 'I2S_SD',
+        }
+    )
+
+    assert out == ['All checks passed.']
+
+
+@pytest.mark.parametrize(
+    'chip, pins, missing',
+    [
+        ('esp32', {22: 'I2S0_WS', 23: 'I2S0_SD'}, 'I2S0_BCK'),
+        ('esp32s2', {1: 'I2S0_BCK', 3: 'I2S0_SD'}, 'I2S0_WS'),
+        ('esp32c3', {3: 'I2S_BCK', 10: 'I2S_WS'}, 'I2S_SD'),
+        ('esp32s3', {4: 'I2S1_MCLK', 5: 'I2S1_WS', 6: 'I2S1_SD'}, 'I2S1_BCK'),
+    ],
+)
+def test_I2S_missing_required_pin(chip: str, pins: dict[int, str], missing: str) -> None:
+    out = run_check({'chip': chip, **pins})
+
+    assert f'Error: Required function {missing} from peripheral I2S is not assigned to any pin.' in out
+    assert not any(clk in message for message in out for clk in ('_MCLK from peripheral', '_CLK from peripheral'))
+
+
+@pytest.mark.parametrize(
+    'chip, pins',
+    [
+        ('esp32s2', {1: 'I2S0_BCK', 2: 'I2S0_WS', 3: 'I2S0_SD'}),
+        ('esp32s2', {1: 'I2S0_BCK', 2: 'I2S0_WS', 3: 'I2S0_SD', 4: 'I2S0_CLK'}),
+        ('esp32s3', {4: 'I2S0_BCK', 5: 'I2S0_WS', 6: 'I2S0_SD'}),
+        ('esp32s3', {4: 'I2S0_BCK', 5: 'I2S0_WS', 6: 'I2S0_SD', 7: 'I2S0_MCLK'}),
+        ('esp32p4', {20: 'I2S2_BCK', 21: 'I2S2_WS', 22: 'I2S2_SD'}),
+        ('esp32p4', {20: 'I2S2_BCK', 21: 'I2S2_WS', 22: 'I2S2_SD', 23: 'I2S2_MCLK'}),
+        ('esp32p4', {4: 'LP_I2S_BCK', 5: 'LP_I2S_WS', 6: 'LP_I2S_SD'}),
+    ],
+)
+def test_I2S_valid_bus_with_optional_clock(chip: str, pins: dict[int, str]) -> None:
+    out = run_check({'chip': chip, **pins})
+
+    assert not any(message.startswith('Error:') for message in out)
+
+
+@pytest.mark.parametrize(
+    'chip, function',
+    [
+        ('esp32c3', 'I2S0_SDA'),
+        ('esp32s3', 'I2S0_CLK'),
+        ('esp32p4', 'LP_I2S_CLK'),
+    ],
+)
+def test_I2S_removed_signal_names(chip: str, function: str) -> None:
+    esp = ESP(chip)
+
+    assert not any(function in pins for peripheral in esp.peripherals for pins in peripheral.all_pins.values())
 
 
 def test_SPI_modes() -> None:

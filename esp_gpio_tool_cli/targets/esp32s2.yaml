@@ -47,7 +47,10 @@ peripheral:
     universal_pins: ['I2C{count}_SCL', 'I2C{count}_SDA']
   I2S:
     count: 1
-    universal_pins: ['I2S{count}_WS', 'I2S{count}_SD', 'I2S{count}_CLK']
+    # Datasheet keeps I2S0* even with one controller — keep the index. Data bus is
+    # I2S0I_DATA_in* / I2S0O_DATA_out* (also LCD/camera); tool uses I2S0_SD for consistency.
+    # I2S0_CLK is the GPIO-matrix clk_i2s_mux clock output, not the bit clock.
+    universal_pins: ['I2S{count}_BCK', 'I2S{count}_WS', 'I2S{count}_SD', 'I2S{count}_CLK']
   SPI:
     # SPI0 uses the same pins as SPI1 so actual count is 3
     count: 3  # SPI0, SPI1, SPI2, SPI3

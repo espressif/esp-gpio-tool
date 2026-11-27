@@ -366,6 +366,12 @@ class I2S(BasePeripheral):
         self, count: int, assigned_pins: list[str] = None, universal_pins: list[str] = None, **kwargs: Any
     ) -> None:
         super().__init__(count, assigned_pins, universal_pins)
+        # MCLK is optional (codec-dependent). I2Sn_CLK on ESP32/S2 is the separate
+        # IO-MUX / clk_i2s_mux clock output, also optional for a basic I2S bus.
+        opt_filter = re.compile(r'I2S\d?_M?CLK$').match
+        self.optional_pins = {
+            instance: list(filter(opt_filter, self.all_pins.get(instance, []))) for instance in self.instances
+        }
 
     def check_pin_function(self, instance: str, function: str, pin: Pin) -> None:
         if function.endswith('_CLK') and function in self.assigned_pins.get(instance, []):
