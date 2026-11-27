@@ -55,9 +55,10 @@ peripheral:
     universal_pins: ['I2C{count}_SCL', 'I2C{count}_SDA']
   I2S:
     count: 2
-    # Datasheet names the data bus I2SnI_DATA_in* / I2SnO_DATA_out* (also the LCD/camera
-    # parallel port). Keep I2S{n}_SD so every chip uses the same data-pin name.
-    universal_pins: ['I2S{count}_BCK', 'I2S{count}_WS', 'I2S{count}_SD']
+    # No TDM. PDM uses WS as the PDM clock and has no full duplex.
+    # No PDM TX DAC line modes, so WS stays required in PDM TX.
+    modes: [STD Full Duplex, STD TX, STD RX, PDM TX, PDM RX]
+    universal_pins: ['I2S{count}_BCK', 'I2S{count}_WS', 'I2S{count}O_SD', 'I2S{count}I_SD']
     assigned_pins: ['I2S{count}_CLK']  # Note: I2S_CLK has to be from CLK_OUT* pins
   SPI:
     # SPI0 uses the same pins as SPI1 so actual count is 3

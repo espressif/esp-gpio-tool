@@ -48,6 +48,7 @@ peripherals) and what was ruled out.
    - Always include pin_assignments as {{"gpio_number_string": "function_name"}} e.g. {{"21": "I2C0_SDA", "4": "I2C0_SCL"}}
    - peripheral parameter: OPTIONAL. Format: {{"PeripheralName": {{"InstanceName": "ModeName"}}}}. Instance names MUST match the SELECTED chip (e.g. ESP32 SPI uses HSPI/VSPI; ESP32-S3 uses FSPI/SPI3 — check get_chip_info output).
    - ONLY include peripherals with NON-EMPTY supported_modes. I2C, ADC, LEDC, UART typically have empty modes — OMIT them entirely.
+   - If no mode is set, the tool checks I2S as full duplex. For a single-direction or PDM device (e.g. microphone, amplifier), set the matching RX/TX/PDM mode from supported_modes.
    - WRONG format (causes Pydantic error): {{"I2C": {{"instances": [...], "functions_by_instance": {{...}}}}}} — NEVER pass this.
    - If validate_pin_config returns errors, FIX them (remap pins, correct instance names) and re-validate before generating diagram.
 5. Call generate_mermaid_diagram with a clear design_context — include ONLY assigned peripherals and devices. No hypothetical or unused peripherals.

@@ -45,7 +45,11 @@ peripheral:
     universal_pins: ['I2C{count}_SCL', 'I2C{count}_SDA']
   I2S:
     count: 2
-    universal_pins: ['I2S{count}_MCLK', 'I2S{count}_BCK', 'I2S{count}_WS', 'I2S{count}_SD']
+    # STD and TDM use the same signals. PDM uses WS as the PDM clock and has no full duplex.
+    modes: [STD/TDM Full Duplex, STD/TDM TX, STD/TDM RX, PDM TX, PDM RX]
+    pdm_tx_dac: true  # PDM TX DAC line modes (RC low-pass filter output) need no PDM clock
+    # I2S0 only: extra PDM data lines (dual-line PDM TX, up to 4-line PDM RX)
+    universal_pins: ['I2S{count}_MCLK', 'I2S{count}_BCK', 'I2S{count}_WS', 'I2S{count}O_SD', 'I2S{count}I_SD', I2S0O_SD1, I2S0I_SD1, I2S0I_SD2, I2S0I_SD3]
   SPI:
     # TODO SUBSPI
     # SPI0/1 interface for connection to in-package or off-package flash/PSRAM via SUBSPI bus (separate
