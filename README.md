@@ -190,6 +190,20 @@ peripheral:
 15: HSPICS0
 ```
 
+If no mode is set, the tool checks I2S as full duplex, using both the TX (`I2SnO_SD`) and RX (`I2SnI_SD`) data lines. For a single data direction, e.g. a microphone, select the RX or TX mode:
+
+```yaml
+chip: esp32s3
+
+peripheral:
+  I2S:
+    0: STD/TDM RX
+
+4: I2S0_BCK
+5: I2S0_WS
+6: I2S0I_SD
+```
+
 ## API Usage
 
 This is a high level look at the public API, meaning this section will focus more on providing examples for common functionality. For more details on all available methods and properties, please refer to docstrings in the code itself.

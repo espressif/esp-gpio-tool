@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2024-2026 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
+import difflib
 import re
+from itertools import chain
 from typing import Any
 
 from esp_gpio_tool_cli.logger import Logger
@@ -362,20 +364,160 @@ class I3C(BasePeripheral):
 
 
 class I2S(BasePeripheral):
+    """Modes combine format and direction, e.g. 'STD/TDM Full Duplex', 'PDM TX', 'PDM RX'"""
+
+    _CLOCK_RE = re.compile(r'I2S\d?_M?CLK$')  # MCLK; I2Sn_CLK on ESP32/S2
+    _BCK_RE = re.compile(r'I2S\d?_BCK$')
+    _TX_DATA_RE = re.compile(r'I2S\d?O_SD\d?$')
+    _RX_DATA_RE = re.compile(r'I2S\d?I_SD\d?$')
+    # Additional PDM data lines (dual-line PDM DAC TX, multi-line PDM RX)
+    _PDM_DATA_RE = re.compile(r'I2S\d?[IO]_SD\d$')
+    # Signal names used before the BCK naming and the TX/RX data line split
+    _LEGACY_RE = re.compile(r'(?P<prefix>(LP_)?I2S)(?P<index>\d?)_(?P<signal>CLK|WS|SDA?)$')
+    _LEGACY_SUFFIXES = {'CLK': ['_BCK'], 'WS': ['_WS'], 'SD': ['O_SD', 'I_SD'], 'SDA': ['O_SD', 'I_SD']}
+
     def __init__(
         self, count: int, assigned_pins: list[str] = None, universal_pins: list[str] = None, **kwargs: Any
     ) -> None:
-        super().__init__(count, assigned_pins, universal_pins)
+        super().__init__(count, assigned_pins, universal_pins, **kwargs)
+        modes: list[str | int] = kwargs.get('modes', [])
+        if not modes:
+            raise ValueError(f'Peripheral {self.name} requires modes in the target definition.')
+        self.supported_modes = {i: modes for i in self.instances}
+        self.mode = {i: modes[0] for i in self.instances}
+        # PDM TX DAC line modes drive an RC low-pass filter, which needs no PDM clock (WS)
+        self.pdm_tx_dac = bool(kwargs.get('pdm_tx_dac', False))
+        self.optional_pins = {}
+        for instance in self.instances:
+            self._update_optional_pins(instance)
+
+    def _update_optional_pins(self, instance: str) -> None:
+        """Clock outputs are codec-dependent; WS is optional for PDM TX when DAC line modes exist.
+        In full duplex, at least one data line is required, which is checked in check_required_pins."""
+        ws_optional = self.pdm_tx_dac and self.is_pdm(instance) and self._direction(instance) == 'TX'
+        full_duplex = not self._direction(instance)
+        self.optional_pins[instance] = [
+            pin
+            for pin in self.all_pins.get(instance, [])
+            if self._CLOCK_RE.search(pin)
+            or self._PDM_DATA_RE.search(pin)
+            or (ws_optional and pin.endswith('_WS'))
+            or (full_duplex and self._is_data_line(pin))
+        ]
+
+    def _is_data_line(self, pin: str) -> bool:
+        return bool(self._TX_DATA_RE.search(pin) or self._RX_DATA_RE.search(pin))
+
+    def set_mode(self, instance: str, mode: str) -> None:
+        super().set_mode(instance, mode)
+        self._update_optional_pins(instance)
+
+    def is_pdm(self, instance: str) -> bool:
+        return str(self.mode.get(instance, '')).startswith('PDM')
+
+    def _direction(self, instance: str) -> str:
+        """Return 'TX', 'RX' or '' for full duplex"""
+        direction = str(self.mode.get(instance, '')).rsplit(' ', 1)[-1]
+        return direction if direction in ('TX', 'RX') else ''
+
+    @property
+    def assigned_pins(self) -> dict[str, list[str]]:
+        return self._filter_pins(self._assigned_pins)
+
+    @property
+    def universal_pins(self) -> dict[str, list[str]]:
+        return self._filter_pins(self._universal_pins)
+
+    def _filter_pins(self, pins: dict[str, list[str]]) -> dict[str, list[str]]:
+        """PDM uses WS as its clock and has no BCK or MCLK; extra data lines exist only in PDM"""
+        out = {}
+        for instance, instance_pins in pins.items():
+            if self.is_pdm(instance):
+                kept = [p for p in instance_pins if not (self._CLOCK_RE.search(p) or self._BCK_RE.search(p))]
+            else:
+                kept = [p for p in instance_pins if not self._PDM_DATA_RE.search(p)]
+            direction = self._direction(instance)
+            if direction == 'TX':
+                kept = [p for p in kept if not self._RX_DATA_RE.search(p)]
+            elif direction == 'RX':
+                kept = [p for p in kept if not self._TX_DATA_RE.search(p)]
+            out[instance] = kept
+        return out
+
+    def use(self, function: str, pin: Pin) -> None:
+        signals = list(chain.from_iterable(self.all_pins.values()))
+        if function not in signals:
+            # I2SO_SD (letter O, TX unit) is easy to mistype as I2S0_SD (digit zero, controller index)
+            suggestions = self._legacy_replacements(function, signals) or difflib.get_close_matches(
+                function, signals, n=1
+            )
+            if suggestions:
+                raise ValueError(
+                    f'Function {function} not found in peripheral {self.name}. Did you mean {" or ".join(suggestions)}?'
+                )
+        super().use(function, pin)
+
+    def _legacy_replacements(self, function: str, signals: list[str]) -> list[str]:
+        """Map a former signal name to its current names, e.g. I2S0_CLK (bit clock) -> I2S0_BCK"""
+        match = self._LEGACY_RE.match(function)
+        if not match:
+            return []
+        prefix, index = match['prefix'], match['index']
+        # ESP32-C3/C6/H2 signals have no controller index
+        candidates = [f'{prefix}{i}{suffix}' for suffix in self._LEGACY_SUFFIXES[match['signal']] for i in (index, '')]
+        return [c for c in dict.fromkeys(candidates) if c in signals]
 
     def check_pin_function(self, instance: str, function: str, pin: Pin) -> None:
-        if function.endswith('_CLK') and function in self.assigned_pins.get(instance, []):
+        if function.endswith('_CLK') and function in self._assigned_pins.get(instance, []):
             if not any(fun.startswith('CLK_OUT') for fun in pin.functions):
                 raise ValueError(f'Pin {pin.pin} does not support CLK_OUT, which is required for {function}.')
             return
         super().check_pin_function(instance, function, pin)
 
+    def check_required_pins(self, assigned_functions: list[str]) -> None:
+        super().check_required_pins(assigned_functions)
+        for instance in self.used_instances:
+            if not self._direction(instance):
+                self._check_full_duplex_data_lines(instance, assigned_functions)
+            self._warn_unused_signals(instance, assigned_functions)
+            if self.is_pdm(instance):
+                self._note_pdm_clock(instance, assigned_functions)
 
-class LPI2S(LowPowerBase):
+    def _check_full_duplex_data_lines(self, instance: str, assigned_functions: list[str]) -> None:
+        mode = str(self.mode[instance])
+        data_lines = [p for p in self.filtered_pins[instance] if self._is_data_line(p)]
+        missing = [p for p in data_lines if p not in assigned_functions]
+        if len(missing) == len(data_lines):
+            logger.error(
+                f'{" or ".join(data_lines)} is required for {mode} mode. '
+                f'Please assign at least one of them to {self.name} {instance}.'
+            )
+        elif missing:
+            fmt = mode.removesuffix(' Full Duplex')
+            logger.note(
+                f'{missing[0]} is required for {mode} mode. For a single data direction, '
+                f'select {fmt} TX or {fmt} RX mode of peripheral {self.name} {instance}.'
+            )
+
+    def _warn_unused_signals(self, instance: str, assigned_functions: list[str]) -> None:
+        mode = self.mode[instance]
+        for function in self.all_pins[instance]:
+            if function in assigned_functions and function not in self.filtered_pins[instance]:
+                logger.warn(f'{function} is not used in {mode} mode of peripheral {self.name} {instance}.')
+
+    def _note_pdm_clock(self, instance: str, assigned_functions: list[str]) -> None:
+        mode = self.mode[instance]
+        ws = next((p for p in self.all_pins[instance] if p.endswith('_WS')), None)
+        if ws in assigned_functions:
+            logger.note(f'{ws} is used as the PDM clock in {mode} mode of peripheral {self.name} {instance}.')
+        elif ws in self.optional_pins[instance]:
+            logger.note(
+                f'{ws} (PDM clock) is not assigned for peripheral {self.name} {instance}. This is only valid '
+                'for PDM DAC output to an RC low-pass filter; a PDM receiver (codec, amplifier) needs it.'
+            )
+
+
+class LPI2S(LowPowerBase, I2S):
     """Low power I2S peripheral"""
 
     name = 'Low power I2S'
@@ -383,7 +525,7 @@ class LPI2S(LowPowerBase):
     def __init__(
         self, count: int, assigned_pins: list[str] = None, universal_pins: list[str] = None, **kwargs: Any
     ) -> None:
-        super().__init__(count, assigned_pins, universal_pins, common_prefix='LP_I2S')
+        super().__init__(count, assigned_pins, universal_pins, common_prefix='LP_I2S', **kwargs)
 
 
 class TOUCH(BasePeripheral):

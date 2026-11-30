@@ -37,7 +37,12 @@ peripheral:
     universal_pins: ['I2C{count}_SCL', 'I2C{count}_SDA']
   I2S:
     count: 1
-    universal_pins: ['I2S{count}_WS', 'I2S{count}_SDA', 'I2S{count}_CLK']
+    # STD and TDM use the same signals. PDM uses WS as the PDM clock and has no full duplex.
+    modes: [STD/TDM Full Duplex, STD/TDM TX, STD/TDM RX, PDM TX, PDM RX]
+    pdm_tx_dac: true  # PDM TX DAC line modes (RC low-pass filter output) need no PDM clock
+    # TRM names the signals without a controller index (I2S_MCLK_out, I2SO_BCK_out, ...).
+    # I2SO_SD1 is the second data line for PDM TX only.
+    universal_pins: [I2S_MCLK, I2S_BCK, I2S_WS, I2SO_SD, I2SI_SD, I2SO_SD1]
   JTAG:
     count: 1
     assigned_pins: [MTCK, MTDO, MTMS, MTDI]

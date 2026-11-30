@@ -11,6 +11,7 @@ from esp_gpio_tool_cli.checker import run_check
 from esp_gpio_tool_cli.chip import ESP
 from esp_gpio_tool_cli.chip import SUPPORTED_CHIPS
 from esp_gpio_tool_cli.logger import Logger
+from esp_gpio_tool_cli.peripheral import I2S
 
 Logger().use_unicode(False)
 
@@ -191,8 +192,9 @@ def test_I2S_clk() -> None:
     config = """
     chip: esp32
     21: I2S0_CLK
+    19: I2S0_BCK
     22: I2S0_WS
-    23: I2S0_SD
+    23: I2S0O_SD
     """
     out = run(config)
     assert 'Error: Pin 21 does not support CLK_OUT, which is required for I2S0_CLK.' in out
@@ -203,25 +205,337 @@ def test_I2S_clk_on_clk_out_pin() -> None:
         {
             'chip': 'esp32',
             0: 'I2S0_CLK',
+            19: 'I2S0_BCK',
             22: 'I2S0_WS',
-            23: 'I2S0_SD',
+            23: 'I2S0O_SD',
+            25: 'I2S0I_SD',
         }
     )
 
     assert not any(message.startswith('Error:') for message in out)
 
 
-def test_I2S_assignment_without_assigned_pins() -> None:
+def test_I2S_without_optional_clk() -> None:
     out = run_check(
         {
-            'chip': 'esp32c3',
-            3: 'I2S0_CLK',
-            10: 'I2S0_WS',
-            11: 'I2S0_SDA',
+            'chip': 'esp32',
+            19: 'I2S0_BCK',
+            22: 'I2S0_WS',
+            23: 'I2S0O_SD',
+            25: 'I2S0I_SD',
         }
     )
 
     assert out == ['All checks passed.']
+
+
+def test_I2S_assignment_without_assigned_pins() -> None:
+    out = run_check(
+        {
+            'chip': 'esp32c3',
+            3: 'I2S_BCK',
+            10: 'I2S_WS',
+            11: 'I2SO_SD',
+            1: 'I2SI_SD',
+        }
+    )
+
+    assert out == ['All checks passed.']
+
+
+def test_I2S_optional_mclk() -> None:
+    out = run_check(
+        {
+            'chip': 'esp32c3',
+            1: 'I2S_MCLK',
+            3: 'I2S_BCK',
+            10: 'I2S_WS',
+            11: 'I2SO_SD',
+            0: 'I2SI_SD',
+        }
+    )
+
+    assert out == ['All checks passed.']
+
+
+@pytest.mark.parametrize(
+    'chip, pins, missing',
+    [
+        ('esp32', {22: 'I2S0_WS', 23: 'I2S0O_SD', 25: 'I2S0I_SD'}, 'I2S0_BCK'),
+        ('esp32s2', {1: 'I2S0_BCK', 3: 'I2S0O_SD', 4: 'I2S0I_SD'}, 'I2S0_WS'),
+        ('esp32c3', {3: 'I2S_BCK', 11: 'I2SI_SD'}, 'I2S_WS'),
+        ('esp32s3', {4: 'I2S1_MCLK', 5: 'I2S1_WS', 6: 'I2S1O_SD', 7: 'I2S1I_SD'}, 'I2S1_BCK'),
+    ],
+)
+def test_I2S_missing_required_pin(chip: str, pins: dict[int, str], missing: str) -> None:
+    out = run_check({'chip': chip, **pins})
+
+    assert f'Error: Required function {missing} from peripheral I2S is not assigned to any pin.' in out
+    assert not any(clk in message for message in out for clk in ('_MCLK from peripheral', '_CLK from peripheral'))
+
+
+@pytest.mark.parametrize(
+    'chip, pins',
+    [
+        ('esp32s2', {1: 'I2S0_BCK', 2: 'I2S0_WS', 3: 'I2S0O_SD', 5: 'I2S0I_SD'}),
+        ('esp32s2', {1: 'I2S0_BCK', 2: 'I2S0_WS', 3: 'I2S0O_SD', 5: 'I2S0I_SD', 4: 'I2S0_CLK'}),
+        ('esp32s3', {4: 'I2S0_BCK', 5: 'I2S0_WS', 6: 'I2S0O_SD', 8: 'I2S0I_SD'}),
+        ('esp32s3', {4: 'I2S0_BCK', 5: 'I2S0_WS', 6: 'I2S0O_SD', 8: 'I2S0I_SD', 7: 'I2S0_MCLK'}),
+        ('esp32p4', {20: 'I2S2_BCK', 21: 'I2S2_WS', 22: 'I2S2O_SD', 24: 'I2S2I_SD'}),
+        ('esp32p4', {20: 'I2S2_BCK', 21: 'I2S2_WS', 22: 'I2S2O_SD', 24: 'I2S2I_SD', 23: 'I2S2_MCLK'}),
+        ('esp32p4', {4: 'LP_I2S_BCK', 5: 'LP_I2S_WS', 6: 'LP_I2SI_SD'}),
+    ],
+)
+def test_I2S_valid_bus_with_optional_clock(chip: str, pins: dict[int, str]) -> None:
+    out = run_check({'chip': chip, **pins})
+
+    assert not any(message.startswith('Error:') for message in out)
+
+
+@pytest.mark.parametrize(
+    'chip, function',
+    [
+        ('esp32c3', 'I2S0_SDA'),
+        ('esp32s3', 'I2S0_CLK'),
+        ('esp32p4', 'LP_I2S_CLK'),
+        ('esp32', 'I2S0_SD'),
+        ('esp32c3', 'I2S0_CLK'),
+        ('esp32p4', 'LP_I2S_SD'),
+    ],
+)
+def test_I2S_removed_signal_names(chip: str, function: str) -> None:
+    esp = ESP(chip)
+
+    assert not any(function in pins for peripheral in esp.peripherals for pins in peripheral.all_pins.values())
+
+
+@pytest.mark.parametrize(
+    'chip, mode, pins',
+    [
+        ('esp32', 'STD TX', {19: 'I2S0_BCK', 22: 'I2S0_WS', 23: 'I2S0O_SD'}),
+        ('esp32', 'STD RX', {19: 'I2S0_BCK', 22: 'I2S0_WS', 23: 'I2S0I_SD'}),
+        ('esp32s2', 'STD RX', {1: 'I2S0_BCK', 2: 'I2S0_WS', 3: 'I2S0I_SD'}),
+        ('esp32c3', 'STD/TDM TX', {3: 'I2S_BCK', 10: 'I2S_WS', 1: 'I2SO_SD'}),
+        ('esp32c3', 'STD/TDM RX', {3: 'I2S_BCK', 10: 'I2S_WS', 1: 'I2SI_SD'}),
+        ('esp32c3', 'STD/TDM Full Duplex', {3: 'I2S_BCK', 10: 'I2S_WS', 1: 'I2SO_SD', 0: 'I2SI_SD'}),
+    ],
+)
+def test_I2S_direction_modes(chip: str, mode: str, pins: dict[int, str]) -> None:
+    out = run_check({'chip': chip, 'peripheral': {'I2S': {0: mode}}, **pins})
+
+    assert out == ['All checks passed.']
+
+
+@pytest.mark.parametrize(
+    'chip, pins, missing, fmt',
+    [
+        ('esp32', {19: 'I2S0_BCK', 22: 'I2S0_WS', 23: 'I2S0O_SD'}, 'I2S0I_SD', 'STD'),
+        ('esp32c3', {3: 'I2S_BCK', 10: 'I2S_WS', 1: 'I2SI_SD'}, 'I2SO_SD', 'STD/TDM'),
+    ],
+)
+def test_I2S_full_duplex_is_default_and_notes_missing_data_line(
+    chip: str, pins: dict[int, str], missing: str, fmt: str
+) -> None:
+    out = run_check({'chip': chip, **pins})
+
+    assert not any(message.startswith('Error:') for message in out)
+    assert (
+        f'Note: {missing} is required for {fmt} Full Duplex mode. For a single data direction, '
+        f'select {fmt} TX or {fmt} RX mode of peripheral I2S 0.'
+    ) in out
+
+
+def test_I2S_full_duplex_requires_a_data_line() -> None:
+    out = run_check({'chip': 'esp32', 19: 'I2S0_BCK', 22: 'I2S0_WS'})
+
+    assert (
+        'Error: I2S0O_SD or I2S0I_SD is required for STD Full Duplex mode. Please assign at least one of them to I2S 0.'
+    ) in out
+    assert not any('Required function' in message for message in out)
+
+
+def test_I2S_data_line_unused_in_single_direction_mode() -> None:
+    out = run_check(
+        {
+            'chip': 'esp32',
+            'peripheral': {'I2S': {0: 'STD TX'}},
+            19: 'I2S0_BCK',
+            22: 'I2S0_WS',
+            23: 'I2S0O_SD',
+            25: 'I2S0I_SD',
+        }
+    )
+
+    assert 'Warning: I2S0I_SD is not used in STD TX mode of peripheral I2S 0.' in out
+    assert not any(message.startswith('Error:') for message in out)
+
+
+def test_I2S_low_power_is_rx_only() -> None:
+    lp_i2s = ESP('esp32p4').get_peripheral('LPI2S')
+    out = run_check({'chip': 'esp32p4', 7: 'LP_I2S_BCK', 8: 'LP_I2S_WS'})
+
+    assert lp_i2s.supported_modes['0'] == ['STD/TDM RX', 'PDM RX']
+    assert 'LP_I2SO_SD' not in lp_i2s.all_pins['0']
+    assert 'Error: Required function LP_I2SI_SD from peripheral Low power I2S is not assigned to any pin.' in out
+
+
+def test_I2S_mistyped_tx_unit_suggests_signal() -> None:
+    out = run_check({'chip': 'esp32c3', 3: 'I2S_BCK', 10: 'I2S_WS', 11: 'I2S0_SD'})
+
+    assert 'Error: Function I2S0_SD not found in peripheral I2S. Did you mean I2SO_SD or I2SI_SD?' in out
+
+
+@pytest.mark.parametrize(
+    'chip, function, suggestion',
+    [
+        ('esp32', 'I2S0_SD', 'I2S0O_SD or I2S0I_SD'),
+        ('esp32s2', 'I2S0_SD', 'I2S0O_SD or I2S0I_SD'),
+        ('esp32s3', 'I2S0_CLK', 'I2S0_BCK'),
+        ('esp32s3', 'I2S1_SD', 'I2S1O_SD or I2S1I_SD'),
+        ('esp32c3', 'I2S0_CLK', 'I2S_BCK'),
+        ('esp32c6', 'I2S0_WS', 'I2S_WS'),
+        ('esp32h2', 'I2S0_SDA', 'I2SO_SD or I2SI_SD'),
+        ('esp32p4', 'I2S2_CLK', 'I2S2_BCK'),
+        ('esp32p4', 'LP_I2S_CLK', 'LP_I2S_BCK'),
+        ('esp32p4', 'LP_I2S_SD', 'LP_I2SI_SD'),
+        ('esp32s31', 'I2S0_SD', 'I2S0O_SD or I2S0I_SD'),
+    ],
+)
+def test_I2S_legacy_signal_suggests_current_name(chip: str, function: str, suggestion: str) -> None:
+    out = run_check({'chip': chip, 4: function})
+
+    assert any(
+        message.startswith(f'Error: Function {function} not found') and message.endswith(f'Did you mean {suggestion}?')
+        for message in out
+    )
+
+
+def test_I2S_requires_modes() -> None:
+    with pytest.raises(ValueError, match='Peripheral I2S requires modes in the target definition.'):
+        I2S(1, universal_pins=['I2S{count}_BCK', 'I2S{count}_WS', 'I2S{count}O_SD'])
+
+
+@pytest.mark.parametrize(
+    'chip, peripheral, instance, mode, pins, ws',
+    [
+        ('esp32', 'I2S', 0, 'PDM RX', {22: 'I2S0_WS', 23: 'I2S0I_SD'}, 'I2S0_WS'),
+        ('esp32', 'I2S', 1, 'PDM TX', {22: 'I2S1_WS', 23: 'I2S1O_SD'}, 'I2S1_WS'),
+        ('esp32c3', 'I2S', 0, 'PDM TX', {10: 'I2S_WS', 11: 'I2SO_SD', 12: 'I2SO_SD1'}, 'I2S_WS'),
+        (
+            'esp32s3',
+            'I2S',
+            0,
+            'PDM RX',
+            {5: 'I2S0_WS', 6: 'I2S0I_SD', 7: 'I2S0I_SD1', 8: 'I2S0I_SD2', 9: 'I2S0I_SD3'},
+            'I2S0_WS',
+        ),
+        ('esp32s3', 'I2S', 0, 'PDM TX', {5: 'I2S0_WS', 6: 'I2S0O_SD', 7: 'I2S0O_SD1'}, 'I2S0_WS'),
+        ('esp32p4', 'I2S', 0, 'PDM RX', {20: 'I2S0_WS', 21: 'I2S0I_SD', 22: 'I2S0I_SD1'}, 'I2S0_WS'),
+        ('esp32p4', 'LPI2S', 0, 'PDM RX', {7: 'LP_I2S_WS', 8: 'LP_I2SI_SD'}, 'LP_I2S_WS'),
+    ],
+)
+def test_I2S_pdm_mode_without_bck(
+    chip: str, peripheral: str, instance: int, mode: str, pins: dict[int, str], ws: str
+) -> None:
+    out = run_check({'chip': chip, 'peripheral': {peripheral: {instance: mode}}, **pins})
+
+    assert not any(message.startswith(('Error:', 'Warning:')) for message in out)
+    assert any(message.startswith(f'Note: {ws} is used as the PDM clock in {mode} mode') for message in out)
+
+
+@pytest.mark.parametrize(
+    'chip, pins, ws',
+    [
+        ('esp32c3', {11: 'I2SO_SD'}, 'I2S_WS'),
+        ('esp32c3', {11: 'I2SO_SD', 12: 'I2SO_SD1'}, 'I2S_WS'),
+        ('esp32s3', {6: 'I2S0O_SD', 7: 'I2S0O_SD1'}, 'I2S0_WS'),
+    ],
+)
+def test_I2S_pdm_tx_dac_output_without_clock(chip: str, pins: dict[int, str], ws: str) -> None:
+    out = run_check({'chip': chip, 'peripheral': {'I2S': {0: 'PDM TX'}}, **pins})
+
+    assert not any(message.startswith(('Error:', 'Warning:')) for message in out)
+    assert any(message.startswith(f'Note: {ws} (PDM clock) is not assigned') for message in out)
+
+
+@pytest.mark.parametrize(
+    'chip, mode, pins, ws',
+    [
+        ('esp32', 'PDM TX', {23: 'I2S0O_SD'}, 'I2S0_WS'),
+        ('esp32c3', 'PDM RX', {11: 'I2SI_SD'}, 'I2S_WS'),
+    ],
+)
+def test_I2S_pdm_clock_required_without_dac_line_modes(chip: str, mode: str, pins: dict[int, str], ws: str) -> None:
+    out = run_check({'chip': chip, 'peripheral': {'I2S': {0: mode}}, **pins})
+
+    assert f'Error: Required function {ws} from peripheral I2S is not assigned to any pin.' in out
+    assert not any('(PDM clock) is not assigned' in message for message in out)
+
+
+def test_I2S_optional_ws_follows_mode() -> None:
+    i2s = ESP('esp32c3').get_peripheral('I2S')
+
+    assert 'I2S_WS' in i2s.required_pins('0')
+    i2s.set_mode('0', 'PDM TX')
+    assert 'I2S_WS' in i2s.optional_pins['0']
+    assert 'I2S_WS' not in i2s.required_pins('0')
+    i2s.set_mode('0', 'PDM RX')
+    assert 'I2S_WS' not in i2s.optional_pins['0']
+    assert 'I2S_WS' in i2s.required_pins('0')
+
+
+def test_I2S_pdm_mode_warns_about_unused_signals() -> None:
+    out = run_check(
+        {
+            'chip': 'esp32s3',
+            'peripheral': {'I2S': {0: 'PDM TX'}},
+            4: 'I2S0_BCK',
+            5: 'I2S0_WS',
+            6: 'I2S0O_SD',
+            7: 'I2S0_MCLK',
+            8: 'I2S0I_SD1',
+        }
+    )
+
+    assert 'Warning: I2S0_BCK is not used in PDM TX mode of peripheral I2S 0.' in out
+    assert 'Warning: I2S0_MCLK is not used in PDM TX mode of peripheral I2S 0.' in out
+    assert 'Warning: I2S0I_SD1 is not used in PDM TX mode of peripheral I2S 0.' in out
+    assert not any(message.startswith('Error:') for message in out)
+
+
+@pytest.mark.parametrize(
+    'chip, pins, extra',
+    [
+        ('esp32c3', {3: 'I2S_BCK', 10: 'I2S_WS', 1: 'I2SO_SD', 0: 'I2SI_SD', 4: 'I2SO_SD1'}, 'I2SO_SD1'),
+        ('esp32s3', {4: 'I2S0_BCK', 5: 'I2S0_WS', 6: 'I2S0O_SD', 8: 'I2S0I_SD', 7: 'I2S0I_SD1'}, 'I2S0I_SD1'),
+    ],
+)
+def test_I2S_extra_pdm_lines_unused_in_standard_mode(chip: str, pins: dict[int, str], extra: str) -> None:
+    out = run_check({'chip': chip, **pins})
+
+    assert f'Warning: {extra} is not used in STD/TDM Full Duplex mode of peripheral I2S 0.' in out
+    assert not any(message.startswith('Error:') for message in out)
+
+
+def test_I2S_extra_pdm_lines_only_on_i2s0() -> None:
+    i2s = ESP('esp32s3').get_peripheral('I2S')
+
+    assert 'I2S0I_SD3' in i2s.all_pins['0']
+    assert not any('_SD1' in pin or '_SD3' in pin for pin in i2s.all_pins['1'])
+
+
+@pytest.mark.parametrize(
+    'chip, mode, supported',
+    [
+        ('esp32', 'STD/TDM Full Duplex', "['STD Full Duplex', 'STD TX', 'STD RX', 'PDM TX', 'PDM RX']"),
+        ('esp32c3', 'PDM Full Duplex', "['STD/TDM Full Duplex', 'STD/TDM TX', 'STD/TDM RX', 'PDM TX', 'PDM RX']"),
+        ('esp32s2', 'PDM TX', "['STD Full Duplex', 'STD TX', 'STD RX']"),
+    ],
+)
+def test_I2S_unsupported_mode(chip: str, mode: str, supported: str) -> None:
+    out = run_check({'chip': chip, 'peripheral': {'I2S': {0: mode}}})
+
+    assert any(f'Mode {mode} is not supported for I2S 0. Supported modes: {supported}' in message for message in out)
 
 
 def test_SPI_modes() -> None:
