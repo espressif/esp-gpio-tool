@@ -684,6 +684,14 @@ class RMT(BasePeripheral):
         super().__init__(count, assigned_pins, universal_pins, **kwargs)
         self.optional_pins = self.universal_pins  # all pins are optional, based on usage
 
+    def _suggestions(self, function: str, signals: list[str]) -> list[str]:
+        """Map former ESP32-C3 names RMTn_TX / RMTn_RX to RMT_SIG_OUTn / RMT_SIG_INn"""
+        match = re.match(r'RMT(?P<index>\d+)_(?P<direction>TX|RX)$', function)
+        if not match:
+            return []
+        candidate = f'RMT_SIG_{"OUT" if match["direction"] == "TX" else "IN"}{match["index"]}'
+        return [candidate] if candidate in signals else []
+
 
 class LEDC(BasePeripheral):
     """LED PWM peripheral"""

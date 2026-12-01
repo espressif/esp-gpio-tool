@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2024-2026 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
+from itertools import chain
 from typing import cast
 
 import pytest
@@ -1242,8 +1243,32 @@ def test_TWAI_only_rx_tx_required(chip: str) -> None:
 
 
 @pytest.mark.parametrize(
+    'chip, signals',
+    [
+        ('esp32', 8),
+        ('esp32s2', 4),
+        ('esp32s3', 4),
+        ('esp32c3', 2),
+        ('esp32c6', 2),
+        ('esp32h2', 2),
+        ('esp32p4', 4),
+        ('esp32s31', 4),
+    ],
+)
+def test_RMT_signals_match_trm(chip: str, signals: int) -> None:
+    rmt = ESP(chip).get_peripheral('RMT')
+    expected = {f'RMT_SIG_{direction}{i}' for direction in ('IN', 'OUT') for i in range(signals)}
+
+    assert set(chain.from_iterable(rmt.all_pins.values())) == expected
+    out = run_check({'chip': chip, 4: f'RMT_SIG_OUT{signals - 1}', 5: f'RMT_SIG_IN{signals - 1}'})
+    assert not any(message.startswith('Error:') for message in out)
+
+
+@pytest.mark.parametrize(
     'chip, function, suggestion',
     [
+        ('esp32c3', 'RMT0_TX', 'RMT_SIG_OUT0'),
+        ('esp32c3', 'RMT1_RX', 'RMT_SIG_IN1'),
         ('esp32h2', 'TWAI_RX', 'TWAI0_RX'),
         ('esp32h2', 'TWAI_STANDBY', 'TWAI0_STANDBY'),
         ('esp32c6', 'TWAI_TX', 'TWAI0_TX or TWAI1_TX'),

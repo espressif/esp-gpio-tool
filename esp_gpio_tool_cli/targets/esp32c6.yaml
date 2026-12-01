@@ -63,7 +63,7 @@ peripheral:
     assigned_pins: ['SDIO{count}_CLK', 'SDIO{count}_CMD', 'SDIO{count}_DATA{{data_width}}']
     data_width: {'0': [1, 4]}
   RMT:
-    count: 4
+    count: 2
     universal_pins: ['RMT_SIG_IN{count}', 'RMT_SIG_OUT{count}']
   MCPWM:  # Motor Control PWM
     count: 1
