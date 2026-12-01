@@ -1229,6 +1229,36 @@ def test_analog_comparator_required_inputs() -> None:
     assert not any(message.startswith('Error:') for message in valid_s31_out)
 
 
+@pytest.mark.parametrize('chip', [chip for chip in SUPPORTED_CHIPS if 'TWAI' in ESP(chip).config['peripheral']])
+def test_TWAI_only_rx_tx_required(chip: str) -> None:
+    twai = ESP(chip).get_peripheral('TWAI')
+    instance = twai.instances[0]
+    rx, tx = (next(pin for pin in twai.all_pins[instance] if pin.endswith(signal)) for signal in ('_RX', '_TX'))
+
+    out = run_check({'chip': chip, 4: rx, 5: tx})
+
+    assert sorted(twai.required_pins(instance)) == sorted([rx, tx])
+    assert not any(message.startswith('Error:') for message in out)
+
+
+@pytest.mark.parametrize(
+    'chip, function, suggestion',
+    [
+        ('esp32h2', 'TWAI_RX', 'TWAI0_RX'),
+        ('esp32h2', 'TWAI_STANDBY', 'TWAI0_STANDBY'),
+        ('esp32c6', 'TWAI_TX', 'TWAI0_TX or TWAI1_TX'),
+        ('esp32s3', 'TWAI0_RX', 'TWAI_RX'),
+    ],
+)
+def test_renamed_signal_suggests_current_name(chip: str, function: str, suggestion: str) -> None:
+    out = run_check({'chip': chip, 4: function})
+
+    assert any(
+        message.startswith(f'Error: Function {function} not found') and message.endswith(f'Did you mean {suggestion}?')
+        for message in out
+    )
+
+
 def test_targets() -> None:
     """Test the targets command"""
     runner = CliRunner()

@@ -88,7 +88,13 @@ class BasePeripheral:
                 self.used[instance] = True
                 self.check_pin_function(instance, function, pin)
                 return
-        raise ValueError(f'Function {function} not found in peripheral {self.name}.')
+        suggestions = self._suggestions(function, list(chain.from_iterable(self.all_pins.values())))
+        hint = f' Did you mean {" or ".join(suggestions)}?' if suggestions else ''
+        raise ValueError(f'Function {function} not found in peripheral {self.name}.{hint}')
+
+    def _suggestions(self, function: str, signals: list[str]) -> list[str]:
+        """Return current signal names for an unknown or renamed function"""
+        return []
 
     def check_pin_function(self, instance: str, function: str, pin: Pin) -> None:
         """Check if the pin supports the function and if it can be used as input/output"""
@@ -444,18 +450,9 @@ class I2S(BasePeripheral):
             out[instance] = kept
         return out
 
-    def use(self, function: str, pin: Pin) -> None:
-        signals = list(chain.from_iterable(self.all_pins.values()))
-        if function not in signals:
-            # I2SO_SD (letter O, TX unit) is easy to mistype as I2S0_SD (digit zero, controller index)
-            suggestions = self._legacy_replacements(function, signals) or difflib.get_close_matches(
-                function, signals, n=1
-            )
-            if suggestions:
-                raise ValueError(
-                    f'Function {function} not found in peripheral {self.name}. Did you mean {" or ".join(suggestions)}?'
-                )
-        super().use(function, pin)
+    def _suggestions(self, function: str, signals: list[str]) -> list[str]:
+        # I2SO_SD (letter O, TX unit) is easy to mistype as I2S0_SD (digit zero, controller index)
+        return self._legacy_replacements(function, signals) or difflib.get_close_matches(function, signals, n=1)
 
     def _legacy_replacements(self, function: str, signals: list[str]) -> list[str]:
         """Map a former signal name to its current names, e.g. I2S0_CLK (bit clock) -> I2S0_BCK"""
@@ -848,11 +845,21 @@ class CLKOUT(BasePeripheral):
 class TWAI(BasePeripheral):
     """Two-Wire Automotive Interface peripheral (CAN)"""
 
+    _OPTIONAL_RE = re.compile(r'TWAI\d?_(BUS_OFF_ON|CLKOUT|STANDBY)$')
+    _SIGNAL_RE = re.compile(r'TWAI\d?_(?P<signal>\w+)$')
+
     def __init__(
         self, count: int, assigned_pins: list[str] = None, universal_pins: list[str] = None, **kwargs: Any
     ) -> None:
         super().__init__(count, assigned_pins, universal_pins, **kwargs)
-        self.optional_pins = {i: ['TWAI_BUS_OFF_ON', 'TWAI_CLKOUT'] for i in self.instances}
+        self.optional_pins = {i: [p for p in self.all_pins[i] if self._OPTIONAL_RE.match(p)] for i in self.instances}
+
+    def _suggestions(self, function: str, signals: list[str]) -> list[str]:
+        """Suggest the same signal with or without a controller index, e.g. TWAI_RX <-> TWAI0_RX"""
+        match = self._SIGNAL_RE.match(function)
+        if not match:
+            return []
+        return [s for s in signals if re.fullmatch(rf'TWAI\d?_{match["signal"]}', s)]
 
 
 class XTAL32K(BasePeripheral):

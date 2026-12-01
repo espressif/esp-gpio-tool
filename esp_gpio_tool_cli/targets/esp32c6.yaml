@@ -78,7 +78,7 @@ peripheral:
     assigned_pins: [USB_D-, USB_D+]
   TWAI:
     count: 2
-    universal_pins: ['TWAI{count}_RX', 'TWAI{count}_TX', 'TWAI{count}_BUS_OFF_ON', 'TWAI{count}_CLKOUT']
+    universal_pins: ['TWAI{count}_RX', 'TWAI{count}_TX', 'TWAI{count}_BUS_OFF_ON', 'TWAI{count}_CLKOUT', 'TWAI{count}_STANDBY']
   PCNT:  # Pulse Counter
     count: 4
     channels: 2
