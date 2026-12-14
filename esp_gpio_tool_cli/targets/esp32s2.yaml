@@ -69,7 +69,7 @@ peripheral:
     count: 3
     assigned_pins: ['CLK_OUT{count}']
   RMT:
-    count: 1
+    count: 4
     universal_pins: ['RMT_SIG_IN{count}', 'RMT_SIG_OUT{count}']
   LEDC:  # LED PWM
     count: 1

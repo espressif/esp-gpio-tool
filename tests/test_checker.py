@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2024-2026 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
+from itertools import chain
 from typing import cast
 
 import pytest
@@ -1227,6 +1228,60 @@ def test_analog_comparator_required_inputs() -> None:
         """
     )
     assert not any(message.startswith('Error:') for message in valid_s31_out)
+
+
+@pytest.mark.parametrize('chip', [chip for chip in SUPPORTED_CHIPS if 'TWAI' in ESP(chip).config['peripheral']])
+def test_TWAI_only_rx_tx_required(chip: str) -> None:
+    twai = ESP(chip).get_peripheral('TWAI')
+    instance = twai.instances[0]
+    rx, tx = (next(pin for pin in twai.all_pins[instance] if pin.endswith(signal)) for signal in ('_RX', '_TX'))
+
+    out = run_check({'chip': chip, 4: rx, 5: tx})
+
+    assert sorted(twai.required_pins(instance)) == sorted([rx, tx])
+    assert not any(message.startswith('Error:') for message in out)
+
+
+@pytest.mark.parametrize(
+    'chip, signals',
+    [
+        ('esp32', 8),
+        ('esp32s2', 4),
+        ('esp32s3', 4),
+        ('esp32c3', 2),
+        ('esp32c6', 2),
+        ('esp32h2', 2),
+        ('esp32p4', 4),
+        ('esp32s31', 4),
+    ],
+)
+def test_RMT_signals_match_trm(chip: str, signals: int) -> None:
+    rmt = ESP(chip).get_peripheral('RMT')
+    expected = {f'RMT_SIG_{direction}{i}' for direction in ('IN', 'OUT') for i in range(signals)}
+
+    assert set(chain.from_iterable(rmt.all_pins.values())) == expected
+    out = run_check({'chip': chip, 4: f'RMT_SIG_OUT{signals - 1}', 5: f'RMT_SIG_IN{signals - 1}'})
+    assert not any(message.startswith('Error:') for message in out)
+
+
+@pytest.mark.parametrize(
+    'chip, function, suggestion',
+    [
+        ('esp32c3', 'RMT0_TX', 'RMT_SIG_OUT0'),
+        ('esp32c3', 'RMT1_RX', 'RMT_SIG_IN1'),
+        ('esp32h2', 'TWAI_RX', 'TWAI0_RX'),
+        ('esp32h2', 'TWAI_STANDBY', 'TWAI0_STANDBY'),
+        ('esp32c6', 'TWAI_TX', 'TWAI0_TX or TWAI1_TX'),
+        ('esp32s3', 'TWAI0_RX', 'TWAI_RX'),
+    ],
+)
+def test_renamed_signal_suggests_current_name(chip: str, function: str, suggestion: str) -> None:
+    out = run_check({'chip': chip, 4: function})
+
+    assert any(
+        message.startswith(f'Error: Function {function} not found') and message.endswith(f'Did you mean {suggestion}?')
+        for message in out
+    )
 
 
 def test_targets() -> None:
