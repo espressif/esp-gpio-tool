@@ -8,7 +8,7 @@
     <a href="https://pypi.org/project/esp-gpio-tool/">
         <img src="https://img.shields.io/pypi/v/esp-gpio-tool" alt="PyPI">
     </a>
-    <a href="LICENSE">
+    <a href="https://github.com/espressif/esp-gpio-tool/blob/master/LICENSE">
         <img src="https://img.shields.io/pypi/l/esp-gpio-tool" alt="License">
     </a>
     <a href="https://pypi.org/project/esp-gpio-tool/">
@@ -86,7 +86,7 @@ espins-cli targets
 
 ### AI Agent
 
-ESP GPIO tool has also experimental implementation of interactive AI Agent that should help better understand user requirements and suggest a pin assignment. We also support [MCP server](https://modelcontextprotocol.io/docs/getting-started/intro) for easier integration of tool into any agent. For more details see agent [README.md](esp_gpio_tool_cli/ai_agent/README.md)
+ESP GPIO tool has also experimental implementation of interactive AI Agent that should help better understand user requirements and suggest a pin assignment. We also support [MCP server](https://modelcontextprotocol.io/docs/getting-started/intro) for easier integration of tool into any agent. For more details see agent [README.md](https://github.com/espressif/esp-gpio-tool/blob/master/esp_gpio_tool_cli/ai_agent/README.md)
 
 ### Get List of Functions
 
@@ -169,7 +169,7 @@ soc: ESP32-PICO-V3
 
 Some peripherals support changing modes of operation. The mode you select may require a different subset of the peripheral's pins. This helps the tool understand your needs and adjust its checks accordingly.
 
-To see a list of supported modes, check the datasheet of your selected chip. Alternatively, you can check the definition in the `esp_gpio_tool/targets/` folder. Here, you'll find your selected chip and can get a list of supported modes based on the peripheral.
+To see a list of supported modes, check the datasheet of your selected chip. Alternatively, you can check the definition in the `esp_gpio_tool_cli/targets/` folder. Here, you'll find your selected chip and can get a list of supported modes based on the peripheral.
 
 If you select a mode that the peripheral does not support, the checker will not consider the mode change. Instead, it will continue in its default state and provide a list of supported modes.
 
@@ -262,12 +262,12 @@ print(out)
 
 ## CHANGELOG
 
-- The [`CHANGELOG.md`](CHANGELOG.md) file.
+- The [`CHANGELOG.md`](https://github.com/espressif/esp-gpio-tool/blob/master/CHANGELOG.md) file.
 
 ## License
 
-This document and the attached source code are released as Free Software under Apache License Version 2 or later. See the accompanying [LICENSE](LICENSE) file for a copy.
+This document and the attached source code are released as Free Software under Apache License Version 2 or later. See the accompanying [LICENSE](https://github.com/espressif/esp-gpio-tool/blob/master/LICENSE) file for a copy.
 
 ## Contributing
 
-📘 If you are interested in contributing to this project, see the [Project Contributing Guide](CONTRIBUTING.md).
+📘 If you are interested in contributing to this project, see the [Project Contributing Guide](https://github.com/espressif/esp-gpio-tool/blob/master/CONTRIBUTING.md).
