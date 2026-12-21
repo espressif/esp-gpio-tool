@@ -24,7 +24,7 @@
 
     [project.optional-dependencies]
         mcp = [
-            "mcp[cli]>=1.5.0",
+            "mcp[cli]>=1.5.0,<2",
         ]
         ai_agent = [
             "openai",
@@ -39,6 +39,12 @@
     [project.scripts]
         espins-cli = "esp_gpio_tool_cli.__main__:main"
         espins = "esp_gpio_tool.__main__:main"
+
+    [project.urls]
+        Homepage = "https://github.com/espressif/esp-gpio-tool"
+        Repository = "https://github.com/espressif/esp-gpio-tool"
+        Issues = "https://github.com/espressif/esp-gpio-tool/issues"
+        Changelog = "https://github.com/espressif/esp-gpio-tool/blob/master/CHANGELOG.md"
 
 
 [tool.codespell]
@@ -85,6 +91,10 @@ version = {attr = "esp_gpio_tool_cli.__version__"}
 
 [tool.setuptools.packages]
 find = {exclude = ["test", "test.*", "tests", "tests.*", "dev", "dev.*"]}
+
+[tool.setuptools.package-data]
+esp_gpio_tool_cli = ["targets/*.yaml"]
+esp_gpio_tool = ["resources/*"]
 
 [tool.pytest.ini_options]
     addopts          = "-s --log-cli-level DEBUG --cov=esp_gpio_tool_cli --cov-report=term"

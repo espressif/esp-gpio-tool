@@ -83,5 +83,26 @@ codebase-tests:
   tags:
     - host_test
 # ------------------------------------------------------------------------------------------------------
+
+# ------------------------------------------------------------------------------------------------------
+# Wheel smoke test
+# ------------------------------------------------------------------------------------------------------
+package-smoke-test:
+  stage: test
+  image: python:3.10
+  needs: []
+  script:
+    - pip install build
+    - python -m build
+    - python -m venv /tmp/wheel-venv
+    - /tmp/wheel-venv/bin/pip install dist/*.whl
+    # make sure the yaml files are included in the package
+    - /tmp/wheel-venv/bin/espins-cli targets
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  tags:
+    - host_test
+# ------------------------------------------------------------------------------------------------------
 # Standalone executables are built in GitHub Actions (.github/workflows/build.yml).
 # ------------------------------------------------------------------------------------------------------
