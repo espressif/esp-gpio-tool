@@ -73,7 +73,7 @@
     no_implicit_optional     = false
 
 [tool.commitizen]
-    version                    = "0.1.0"
+    version                    = "0.2.0"
     name = "czespressif"
     major_version_zero         = true
     update_changelog_on_bump   = true
